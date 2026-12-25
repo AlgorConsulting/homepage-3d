@@ -202,7 +202,7 @@ html.arx-on header{background:#fff!important}@media(max-width:1023px){#root{over
     });
 
     var Q = sharp(R, function () { W = 0; }), W = 0, H = 0, mob = false, mx = 0, my = 0, cx = 0, cy = 0, lastLit = -1, fitD = 24, fitY = .15;
-    function size() { var w = pin.clientWidth, h = pin.clientHeight; if (w === W && h === H) return; W = w; H = h; mob = w < 821; R.setPixelRatio(Q.get()); R.setSize(w, h, false); cam.aspect = w / h; if (mob) { var tt = pin.querySelector('.arx-txt').getBoundingClientRect().top - pin.getBoundingClientRect().top; fitD = Math.max(24, 9.2 * h / (Math.max(160, tt - 66) * .65)); fitY = .5 - (66 + tt) / 2 / h + .045; } }
+    function size() { var w = pin.clientWidth, h = pin.clientHeight; if (w === W && h === H) return; W = w; H = h; mob = w < 821; R.setPixelRatio(Q.get()); R.setSize(w, h, false); cam.aspect = w / h; if (mob) { var tt = pin.querySelector('.arx-txt').getBoundingClientRect().top - pin.getBoundingClientRect().top; fitD = Math.max(24, 9.2 * h / (Math.max(160, tt - 66) * .65)); fitY = .5 - (66 + tt) / 2 / h + .045; scene.fog.near = fitD - 6; scene.fog.far = fitD + 14; } }
     function draw(P, t) {
       size(); U.t.value = t;
       var aFloor = ss(.02, .2, P), aPed = ss(.14, .3, P), aBeam = ss(.28, .42, P), aCore = ss(.4, .58, P), aRing = ss(.5, .68, P), aPan = ss(.6, .86, P);
