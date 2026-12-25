@@ -5,6 +5,13 @@
   'use strict';
   if (window.__algor3d) return; window.__algor3d = true;
   var BASE = (document.currentScript && document.currentScript.src || '/algor-3d/algor-3d.js').replace(/[^/]*$/, '');
+  var PREFIX = BASE.replace(/^https?:\/\/[^/]+/, '').replace(/\/algor-3d\/$/, '');
+  function ROUTE() { var p = location.pathname; if (PREFIX && p.indexOf(PREFIX) === 0) p = p.slice(PREFIX.length); return p.replace(/\/+$/, '') || '/'; }
+  // sharp on every screen: full device resolution, stepping down only if the phone cannot keep up
+  function sharp(R, apply) {
+    var max = Math.min(devicePixelRatio || 1, 3), q = max, last = 0, n = 0, sum = 0;
+    return { get: function () { return q; }, tick: function (now) { var d = now - last; last = now; if (d > 250 || d <= 0) { n = sum = 0; return; } sum += d; if (++n < 40) return; var avg = sum / n; n = sum = 0; if (avg > 30 && q > 1.5) { q = Math.max(1.5, q - .5); apply(); } } };
+  }
   var REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var STEPS = [
     ['Scattered', 'Your data is everywhere.', 'ERP, CRM, finance, HR and spreadsheets. Each one holds a piece of the answer.'],
@@ -30,8 +37,8 @@
 .a3d-nav button::after{content:"";width:14px;height:2px;background:#6d6565;transition:width .3s,background .3s}\
 .a3d-nav button span{padding:3px 9px;border-radius:6px;background:rgba(11,11,13,.78);opacity:0;transition:opacity .25s}.a3d-nav button[aria-current] span,.a3d-nav:hover span,.a3d-nav button:focus-visible span{opacity:1}.a3d-nav button[aria-current]{color:#fff}html.a3d-on header{background:#fff!important}.a3d-nav button[aria-current]::after{width:30px;background:#ff4a4a}\
 .a3d-hero{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}\
-@media(max-width:820px){.a3d{height:620vh}.a3d-step,.a3d-step.last{left:50%;top:auto;bottom:13vh;width:86vw;text-align:center}.a3d-step h2{font-size:32px;margin-bottom:12px}.a3d-step.last{bottom:12vh}\
-.a3d-nav{top:auto;bottom:5vh;right:auto;left:50%;transform:translateX(-50%);flex-direction:row}.a3d-nav button span{display:none}.a3d-nav button{gap:0;min-height:40px;padding:0 5px}}\
+@media(max-width:1023px){#root{overflow-x:clip}}@media(max-width:820px){.a3d{height:620vh}.a3d-step,.a3d-step.last{left:50%;top:auto;bottom:calc(112px + env(safe-area-inset-bottom));width:86vw;text-align:center}.a3d-step h2{font-size:32px;margin-bottom:12px}.a3d-step.last{bottom:calc(112px + env(safe-area-inset-bottom))}\
+.a3d-nav{top:auto;bottom:calc(66px + env(safe-area-inset-bottom));right:auto;left:50%;transform:translateX(-50%);flex-direction:row}.a3d-nav button span{display:none}.a3d-nav button{gap:0;min-height:40px;padding:0 5px}}\
 .a3d.still{height:auto}.a3d.still .a3d-pin{position:relative;height:auto;overflow:visible;padding:110px 0 70px}.a3d.still canvas{position:relative;height:56vh}\
 .a3d.still .a3d-step{position:static;opacity:1;visibility:visible;transform:none;width:min(680px,86vw);margin:0 auto 40px;text-align:left}.a3d.still .a3d-nav{display:none}';
 
@@ -155,8 +162,8 @@
       m.userData = { a: [[-2.3, 1.9, 2.6], [2.1, 2.2, 2.4], [2.5, -.7, 2.8], [-1.9, -1.8, 3], [-.1, .2, 3.6]][j], b: [-4.7, (j - 2) * 1.45, Math.sin(j * 2.1) * 1.3 + .3] }; return m;
     });
 
-    var W = 0, H = 0, mob = false, mx = 0, my = 0, cx = 0, cy = 0, dum = new T.Object3D(), e1 = new T.Euler(), q1 = new T.Quaternion(), q2 = new T.Quaternion(), cc = new T.Color(), cur = -1, dpr = 0;
-    function size() { var w = pin.clientWidth, h = canvas.clientHeight; if (w === W && h === H) return; W = w; H = h; mob = w < 821; dpr = Math.min(devicePixelRatio || 1, mob ? 1.75 : 1.75); R.setPixelRatio(dpr); R.setSize(w, h, false); cam.aspect = w / h; }
+    var Q = sharp(R, function () { W = 0; }), W = 0, H = 0, mob = false, mx = 0, my = 0, cx = 0, cy = 0, dum = new T.Object3D(), e1 = new T.Euler(), q1 = new T.Quaternion(), q2 = new T.Quaternion(), cc = new T.Color(), cur = -1, dpr = 0;
+    function size() { var w = pin.clientWidth, h = canvas.clientHeight; if (w === W && h === H) return; W = w; H = h; mob = w < 821; R.setPixelRatio(Q.get()); R.setSize(w, h, false); cam.aspect = w / h; }
     function draw(S, t) {
       size();
       var k = Math.min(4, Math.floor(S)), f = S - k, tr = clamp((f - .28) / .5), n; if (S >= 5) { k = 4; tr = 1; }
@@ -191,9 +198,9 @@
     function target() { var r = root.getBoundingClientRect(), d = r.height - innerHeight; return clamp(-r.top / d) * 5.3; }
     nav.forEach(function (b, j) { b.onclick = function () { var r = root.getBoundingClientRect(); scrollTo({ top: scrollY + r.top + (r.height - innerHeight) * j / 5.3 + 2, behavior: 'smooth' }); }; });
     if (REDUCED) { addEventListener('scroll', function () { var b = root.getBoundingClientRect(); document.documentElement.classList.toggle('a3d-on', root.isConnected && b.top < 100 && b.bottom > 0); }, { passive: true }); draw(4, 1); addEventListener('resize', function () { if (root.isConnected) draw(4, 1); }); return; }
-    var move = function (e) { mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1; }; addEventListener('pointermove', move, { passive: true });
+    var move = function (e) { if (e.pointerType === 'touch') return; mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1; }; addEventListener('pointermove', move, { passive: true });
     var S = Math.min(5, target()), on = false, t0 = performance.now();
-    function loop(now) { if (!on) return; if (!root.isConnected) { on = false; removeEventListener('pointermove', move); R.dispose(); R.forceContextLoss(); return; } var g = Math.min(5, target()); S += (g - S) * .12; if (Math.abs(g - S) < .0005) S = g; draw(S, (now - t0) / 1000); requestAnimationFrame(loop); }
+    function loop(now) { if (!on) return; if (!root.isConnected) { on = false; removeEventListener('pointermove', move); R.dispose(); R.forceContextLoss(); return; } var g = Math.min(5, target()); S += (g - S) * .12; if (Math.abs(g - S) < .0005) S = g; Q.tick(now); draw(S, (now - t0) / 1000); requestAnimationFrame(loop); }
     new IntersectionObserver(function (e) { var v = e[e.length - 1].isIntersecting; if (v && !on) { on = true; requestAnimationFrame(loop); } else if (!v) { on = false; document.documentElement.classList.remove('a3d-on'); } if (!root.isConnected) { removeEventListener('pointermove', move); R.dispose(); R.forceContextLoss(); } }, { rootMargin: '150px' }).observe(root);
     draw(S, 0);
     root.__draw = function (s, t) { on = false; S = s; draw(s, t || 3); };
@@ -206,22 +213,23 @@
     var grp = new T.Group(); scene.add(grp); var P = [];
     for (var i = 0; i < N; i++) { var side = i % 2 ? 1 : -1, r = Math.pow(rnd(), .7); P.push(new T.Vector3(side * (5 + r * 6.5), (rnd() - .5) * 8.5, (rnd() - .5) * 6)); }
     var links = []; P.forEach(function (p, i) { var d = P.map(function (q, j) { return [p.distanceToSquared(q), j]; }).sort(function (x, y) { return x[0] - y[0]; }); for (var k = 1; k <= 3; k++) if (d[k][0] < 9 && d[k][1] > i) links.push([i, d[k][1]]); });
+    if (small) P.forEach(function (p) { var s = Math.sign(p.x); p.x = s * (1.32 + (Math.abs(p.x) - 5) * .1); p.z *= .3; });
     var lp = new Float32Array(links.length * 6); links.forEach(function (l, k) { lp.set([P[l[0]].x, P[l[0]].y, P[l[0]].z, P[l[1]].x, P[l[1]].y, P[l[1]].z], k * 6); });
-    var lg = new T.BufferGeometry(); lg.setAttribute('position', new T.BufferAttribute(lp, 3)); grp.add(new T.LineSegments(lg, new T.LineBasicMaterial({ color: 0x8c9096, transparent: true, opacity: .35 })));
+    var lg = new T.BufferGeometry(); lg.setAttribute('position', new T.BufferAttribute(lp, 3)); grp.add(new T.LineSegments(lg, new T.LineBasicMaterial({ color: 0x8c9096, transparent: true, opacity: small ? .3 : .35 })));
     var ng = new T.BufferGeometry(); ng.setAttribute('position', new T.BufferAttribute(new Float32Array(P.length * 3).map(function (_, k) { return P[k / 3 | 0].getComponent(k % 3); }), 3));
     var dot = document.createElement('canvas'); dot.width = dot.height = 64; var dx = dot.getContext('2d'); dx.fillStyle = '#fff'; dx.beginPath(); dx.arc(32, 32, 22, 0, 6.3); dx.fill(); var dt = new T.CanvasTexture(dot);
-    grp.add(new T.Points(ng, new T.PointsMaterial({ map: dt, color: 0x6b6f75, size: .2, transparent: true, alphaTest: .3 })));
-    var hubs = new T.Points(new T.BufferGeometry().setFromPoints(P.filter(function (_, i) { return i % 9 === 0; })), new T.PointsMaterial({ map: dt, color: 0xb3121a, size: .34, transparent: true, alphaTest: .3 })); grp.add(hubs);
-    [[-8.2, 2.2, -2, 1.3], [8.6, -2.4, -1, 1.6], [7.4, 3.3, -3, .9]].forEach(function (w, j) { var m = new T.LineSegments(new T.EdgesGeometry(j === 1 ? new T.IcosahedronGeometry(w[3], 0) : new T.BoxGeometry(w[3], w[3], w[3])), new T.LineBasicMaterial({ color: j === 2 ? 0xb3121a : 0x7d8187, transparent: true, opacity: .55 })); m.position.set(w[0], w[1], w[2]); m.userData.s = .1 + j * .05; grp.add(m); });
+    grp.add(new T.Points(ng, new T.PointsMaterial({ map: dt, color: 0x6b6f75, size: small ? .1 : .2, transparent: true, alphaTest: .3 })));
+    var hubs = new T.Points(new T.BufferGeometry().setFromPoints(P.filter(function (_, i) { return i % 9 === 0; })), new T.PointsMaterial({ map: dt, color: 0xb3121a, size: small ? .15 : .34, transparent: true, alphaTest: .3 })); grp.add(hubs);
+    (small ? [[-1.5, -3.6, 0, .4], [1.45, 3.1, 0, .34]] : [[-8.2, 2.2, -2, 1.3], [8.6, -2.4, -1, 1.6], [7.4, 3.3, -3, .9]]).forEach(function (w, j) { var m = new T.LineSegments(new T.EdgesGeometry(j === 1 ? new T.IcosahedronGeometry(w[3], 0) : new T.BoxGeometry(w[3], w[3], w[3])), new T.LineBasicMaterial({ color: j === 2 ? 0xb3121a : 0x7d8187, transparent: true, opacity: .55 })); m.position.set(w[0], w[1], w[2]); m.userData.s = .1 + j * .05; grp.add(m); });
     var NP = small ? 10 : 26, pp = new Float32Array(NP * 3), pg = new T.BufferGeometry(); pg.setAttribute('position', new T.BufferAttribute(pp, 3));
-    grp.add(new T.Points(pg, new T.PointsMaterial({ map: dt, color: 0xd11a22, size: .16, transparent: true, alphaTest: .3 })));
+    grp.add(new T.Points(pg, new T.PointsMaterial({ map: dt, color: 0xd11a22, size: small ? .09 : .16, transparent: true, alphaTest: .3 })));
     var pd = []; for (var q = 0; q < NP; q++) pd.push([Math.floor(rnd() * links.length), rnd(), .15 + rnd() * .25]);
     var W = 0, H = 0, mx = 0, my = 0, cx = 0, cy = 0, on = false;
-    var move = function (e) { mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1; }; if (!REDUCED) addEventListener('pointermove', move, { passive: true });
+    var move = function (e) { if (e.pointerType === 'touch') return; mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1; }; if (!REDUCED) addEventListener('pointermove', move, { passive: true });
     function draw(t) {
-      var w = c.clientWidth, h = c.clientHeight; if (w !== W || h !== H) { W = w; H = h; R.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
-      cx += (mx - cx) * .04; cy += (my - cy) * .04; var k = Math.min(1, cam.aspect / 1.7); grp.scale.set(k, 1, 1);
-      grp.rotation.set(cy * .06, t * .015 + cx * .1, 0); grp.position.y = clamp(scrollY / (h || 1)) * 2.5;
+      var w = c.clientWidth, h = c.clientHeight; if (w !== W || h !== H) { W = w; H = h; R.setPixelRatio(Math.min(devicePixelRatio || 1, 3)); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+      cx += (mx - cx) * .04; cy += (my - cy) * .04; var k = small ? 1 : Math.min(1, cam.aspect / 1.7); grp.scale.set(k, 1, 1);
+      grp.rotation.set(cy * .06, small ? Math.sin(t * .2) * .05 : t * .015 + cx * .1, 0); grp.position.y = clamp(scrollY / (h || 1)) * 2.5;
       grp.children.forEach(function (m) { if (m.userData.s) { m.rotation.x = t * m.userData.s; m.rotation.y = t * m.userData.s * 1.3; } });
       pd.forEach(function (d, i) { var f = (d[1] + t * d[2]) % 1, l = links[d[0]], a = P[l[0]], b = P[l[1]]; pp[i * 3] = a.x + (b.x - a.x) * f; pp[i * 3 + 1] = a.y + (b.y - a.y) * f; pp[i * 3 + 2] = a.z + (b.z - a.z) * f; if (f + d[2] / 60 >= 1) d[0] = Math.floor(rnd() * links.length); });
       pg.attributes.position.needsUpdate = true; R.render(scene, cam);
@@ -253,8 +261,8 @@
   }
   function webgl() { try { var c = document.createElement('canvas'), g = c.getContext('webgl2'); if (!g) return false; var x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return true; } catch (e) { return false; } }
   var ok = webgl(), queued = false;
-    function mount() {
-    queued = false; if (!ok || (location.pathname.replace(/^\/homepage-3d/, '').replace(/\/+$/, '') || '/') !== '/' || document.querySelector('.a3d')) return;
+  function mount() {
+    queued = false; if (!ok || ROUTE() !== '/' || document.querySelector('.a3d')) return;
     var h1 = document.querySelector('h1'), first = h1 && h1.closest('section'), second = first && first.nextElementSibling; if (!second || !first.firstElementChild) return;
     if (!document.getElementById('a3d-css')) { var st = document.createElement('style'); st.id = 'a3d-css'; st.textContent = CSS; document.head.appendChild(st); }
     var root = build(); second.after(root); tilt(first.parentNode);
